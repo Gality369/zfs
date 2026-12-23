@@ -267,8 +267,9 @@ typedef struct dnode_phys {
 
 /*
  * Check that an allocated on-disk dnode fits in the rest of its block, which
- * has "slots" slots, that its bonus buffer fits in the dnode, and that its
- * block tree isn't deeper than dbuf_hold_impl() can recurse.
+ * has "slots" slots, that its bonus buffer fits in the dnode, that its block
+ * tree isn't deeper than dbuf_hold_impl() can recurse, and that its data block
+ * size isn't zero.
  *
  * The bonus buffer may overlap the spill block pointer.  Old versions could
  * write such dnodes, see dsl_scan_recurse().
@@ -279,7 +280,8 @@ dnode_phys_is_valid(const dnode_phys_t *dnp, int slots)
 	return (dnp->dn_extra_slots < slots &&
 	    DNODE_CORE_SIZE + dnp->dn_nblkptr * sizeof (blkptr_t) +
 	    dnp->dn_bonuslen <= (dnp->dn_extra_slots + 1) << DNODE_SHIFT &&
-	    dnp->dn_nlevels <= DN_MAX_LEVELS);
+	    dnp->dn_nlevels <= DN_MAX_LEVELS &&
+	    dnp->dn_datablkszsec != 0);
 }
 
 struct dnode {

@@ -57,6 +57,23 @@ test_phys_nlevels(const MunitParameter params[], void *data)
 	return (MUNIT_OK);
 }
 
+/* Even a dnode without any blocks has a block size. */
+static MunitResult
+test_phys_datablksz(const MunitParameter params[], void *data)
+{
+	(void) params, (void) data;
+	dnode_phys_t dn = make_dnode(1);
+
+	dn.dn_datablkszsec = 0;
+	unit_false(dnode_phys_is_valid(&dn, 1));
+	dn.dn_datablkszsec = 1;
+	unit_true(dnode_phys_is_valid(&dn, 1));
+	dn.dn_datablkszsec = SPA_MAXBLOCKSIZE >> SPA_MINBLOCKSHIFT;
+	unit_true(dnode_phys_is_valid(&dn, 1));
+
+	return (MUNIT_OK);
+}
+
 /* The dnode has to fit in the rest of its block. */
 static MunitResult
 test_phys_slots(const MunitParameter params[], void *data)
@@ -97,6 +114,7 @@ test_phys_bonuslen(const MunitParameter params[], void *data)
 
 static const MunitTest dnode_tests[] = {
 	UNIT_TEST("phys_nlevels", test_phys_nlevels),
+	UNIT_TEST("phys_datablksz", test_phys_datablksz),
 	UNIT_TEST("phys_slots", test_phys_slots),
 	UNIT_TEST("phys_bonuslen", test_phys_bonuslen),
 	{ 0 },
