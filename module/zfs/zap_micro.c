@@ -305,6 +305,17 @@ mzap_open(dmu_buf_t *db)
 		}
 	} else {
 		zap->zap_ismicro = TRUE;
+		/*
+		 * DEBUG: Validate the entire TinyZAP geometry before touching
+		 * any field and before attaching the zap to the dbuf.
+		 * mz_chunk_shift and mz_value_ints are uint8_t.  No endian
+		 * issue.
+		 */
+		if (MZAP_IS_TINYZAP(zap_m_phys(zap)) &&
+		    !TZAP_VERIFY_PHYS(zap)) {
+			winner = NULL;
+			goto handle_winner;
+		}
 	}
 
 	/*
@@ -324,23 +335,6 @@ mzap_open(dmu_buf_t *db)
 
 		mzap_phys_t *mzp = zap_m_phys(zap);
 		if (MZAP_IS_TINYZAP(mzp)) {
-			/*
-			 * Validate entire TinyZAP geometry before touching
-			 * any field. mz_chunk_shift and mz_value_ints are
-			 * uint8_t.  No endian issue.
-			 */
-			if (!TZAP_VERIFY_PHYS(zap)) {
-				/*
-				 * DEBUG: Geometry is corrupt. return EIO.
-				 */
-				rw_exit(&zap->zap_rwlock);
-				rw_destroy(&zap->zap_rwlock);
-				if (!zap->zap_ismicro)
-					mutex_destroy(
-					    &zap->zap_f.zap_num_entries_mtx);
-				kmem_free(zap, sizeof (zap_t));
-				return (NULL); /* caller checks for NULL */
-			}
 			uint16_t stride = MZAP_STRIDE(mzp);
 			zap->zap_m.zap_stride = stride;
 			if (stride != 0) {

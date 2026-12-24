@@ -908,6 +908,37 @@ test_tinyzap_lookup_errors(const MunitParameter params[], void *data)
 	return (MUNIT_OK);
 }
 
+#ifdef ZFS_DEBUG
+/*
+ * Debug builds reject a TinyZAP with bad geometry. The rejected zap must not
+ * stay attached to the dbuf, so every lookup must return the same error.
+ */
+static MunitResult
+test_tinyzap_bad_geometry(const MunitParameter params[], void *data)
+{
+	(void) params; (void) data;
+
+	/* Corrupt the header before the ZAP is opened. */
+	dnode_t *dn = mock_zap_create_microzap();
+	dmu_buf_t *db;
+	unit_ok(dmu_buf_hold_by_dnode(dn, 0, FTAG, &db, 0));
+	mzap_phys_t *mzp = db->db_data;
+	mzp->mz_flags = MZAP_FLAG_TINY;
+	mzp->mz_value_ints = 1;
+	mzp->mz_chunk_shift = TZAP_MAX_CHUNK_LOG2 + 1;
+	dmu_buf_rele(db, FTAG);
+
+	uint64_t v;
+	for (int i = 0; i < 3; i++) {
+		unit_err(zap_lookup_by_dnode(dn, "k",
+		    sizeof (uint64_t), 1, &v), EIO);
+	}
+
+	mock_zap_destroy(dn);
+	return (MUNIT_OK);
+}
+#endif
+
 /*
  * TinyZAP cursor with stride=16 (num_integers=2): confirms tzap_cursor_fill
  * sets za_num_integers correctly for multi-integer entries.
@@ -1899,6 +1930,9 @@ static const MunitTest zap_tests[] = {
 	UNIT_TEST("tinyzap_chunk_upgrade",	test_tinyzap_chunk_upgrade),
 	UNIT_TEST("tinyzap_to_fatzap",		test_tinyzap_to_fatzap),
 	UNIT_TEST("tinyzap_lookup_errors",	test_tinyzap_lookup_errors),
+#ifdef ZFS_DEBUG
+	UNIT_TEST("tinyzap_bad_geometry",	test_tinyzap_bad_geometry),
+#endif
 	UNIT_TEST("tinyzap_cursor_multi_int",	test_tinyzap_cursor_multi_int),
 
 	UNIT_TEST_ZAP_TYPES("cursor",		test_cursor),
